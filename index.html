@@ -37,7 +37,7 @@ h1 b{color:var(--red)}
 .hero .w{color:#fff}.hero .l{color:#8e8d93}
 .hero .meta{margin-top:10px;font-size:14px;color:#b9b8be}
 nav{display:flex;gap:4px;margin-top:14px}
-.tab{flex:1;appearance:none;border:0;background:transparent;color:#b9b8be;font-size:19px;font-weight:600;padding:12px 4px;min-height:44px;border-bottom:3px solid transparent;cursor:pointer}
+.tab{flex:1;appearance:none;border:0;background:transparent;color:#b9b8be;font-size:clamp(15px,4.3vw,19px);font-weight:600;padding:12px 2px;min-height:44px;border-bottom:3px solid transparent;cursor:pointer}
 .tab[aria-selected=true]{color:#fff;border-bottom-color:var(--red)}
 .tab:focus-visible,input:focus-visible,.m:focus-visible{outline:2px solid var(--red);outline-offset:2px}
 main{padding:14px max(4vw,12px) 40px}
@@ -85,6 +85,16 @@ footer a{color:inherit}
 .nd .n{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.nd .n.w{font-weight:600}.nd .n.l{color:var(--mute)}.nd .n.o{color:var(--mute);font-style:italic}
 .nd .s{font-family:"Barlow Condensed",sans-serif;font-weight:700;font-size:17px}.nd .s.w{color:var(--red)}
 .nd .t{font-size:11.5px;color:var(--mute);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pr{display:grid;grid-template-columns:2.6em minmax(0,1fr) auto;gap:2px 10px;align-items:baseline}
+.pr .rk{font-family:"Barlow Condensed",sans-serif;font-weight:700;font-size:20px;text-align:right;color:var(--mute)}
+.pr .nm{font-weight:600;overflow-wrap:anywhere}.pr .sub{grid-column:2/4;font-size:13px;color:var(--mute)}
+.st{font-size:12.5px;font-weight:600;white-space:nowrap;padding:2px 8px;border-radius:10px}
+.st.in{background:#0a7a3b;color:#fff}.st.out{background:light-dark(#d3d1cd,#3a3a40);color:light-dark(#55545a,#c9c8ce)}.st.ch{background:var(--red);color:#fff}
+.m.out .nm{color:var(--mute);font-weight:500}
+.prog{display:flex;align-items:center;gap:10px;margin-top:10px;font-size:14px;color:#b9b8be}
+.prog .bar{flex:1;height:6px;border-radius:3px;background:#2c2c31;overflow:hidden;max-width:260px}
+.prog .bar i{display:block;height:100%;background:var(--red);border-radius:3px;width:0}
+.prog b{color:#fff;font-family:"Barlow Condensed",sans-serif;font-size:18px}
 @media (prefers-reduced-motion:no-preference){.m{transition:background .15s}.m:not(.de):hover{background:light-dark(#e2e0dc,#232327)}}
 </style>
 </head>
@@ -92,12 +102,14 @@ footer a{color:inherit}
 <header><div class="wrap">
   <h1>Darts-WM <b>2027</b></h1>
   <div class="sub">Alexandra Palace, London · 11. Dez. 2026 – 3. Jan. 2027</div>
+  <div class="prog" id="prog" hidden><div class="bar"><i id="progbar"></i></div><span id="progtxt"></span></div>
   <div class="hero" id="hero"><div class="lbl">Daten werden geladen …</div></div>
   <nav role="tablist">
     <button class="tab" role="tab" id="t-heute" data-v="heute">Heute</button>
     <button class="tab" role="tab" id="t-ergebnisse" data-v="ergebnisse">Ergebnisse</button>
     <button class="tab" role="tab" id="t-anstehend" data-v="anstehend">Anstehend</button>
     <button class="tab" role="tab" id="t-baum" data-v="baum">Baum</button>
+    <button class="tab" role="tab" id="t-spieler" data-v="spieler">Spieler</button>
   </nav>
 </div></header>
 <main><div class="wrap">
@@ -111,7 +123,7 @@ footer a{color:inherit}
 const $ = s => document.querySelector(s);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 let D = null, view = 'heute', open = new Set();
-const VIEWS = ['heute','ergebnisse','anstehend','baum'];
+const VIEWS = ['heute','ergebnisse','anstehend','baum','spieler'];
 
 const start = m => new Date(`${m.date}T${m.time}:00Z`);
 const localDay = d => `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
@@ -122,6 +134,7 @@ const name = (n, k) => n ? esc(n) : `<span style="color:var(--mute)">noch offen<
 const norm = n => String(n || '').replace(/ł/g, 'l').replace(/Ł/g, 'L').replace(/ø/g, 'o').replace(/đ/g, 'd').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[’‘`]/g, "'").toLowerCase().trim();
 let PI = new Map();
 const pl = n => PI.get(norm(n)) || null;
+let RANKDATE = null;
 const isDe = m => [m.p1, m.p2].some(n => pl(n)?.country === 'Deutschland');
 function age(born) {
   if (!born) return null;
@@ -183,6 +196,12 @@ function grouped(list, desc) {
   }).join('');
 }
 
+function progress() {
+  const total = D.matches.length, done = D.matches.filter(m => m.winner).length;
+  $('#prog').hidden = false;
+  $('#progbar').style.width = (total ? done / total * 100 : 0) + '%';
+  $('#progtxt').innerHTML = `<b>${done}/${total}</b> Spiele gespielt`;
+}
 function hero() {
   const ms = D.matches;
   const live = ms.find(m => state(m) === 'live');
@@ -260,6 +279,41 @@ function bracket() {
   <div class="bk">${cols.map(([L, ns]) => `<div class="col"><div class="colh">${RN[L]}<small>${esc(roundRange(L))}</small></div><div class="slots">${ns.map(n => `<div class="slot">${bnode(n, L)}</div>`).join('')}</div></div>`).join('')}</div>`;
 }
 
+function playerStatus(n) {
+  const k = norm(n);
+  const ms = D.matches.filter(m => norm(m.p1) === k || norm(m.p2) === k).sort((a, b) => a.no - b.no);
+  const lost = ms.find(m => m.winner && norm(m.winner === 1 ? m.p2 : m.p1) === k);
+  if (lost) return {cls: 'out', txt: 'ausgeschieden', sub: `raus in: ${lost.roundName} gegen ${norm(lost.p1) === k ? lost.p2 : lost.p1} (${norm(lost.p1) === k ? lost.s1 + ':' + lost.s2 : lost.s2 + ':' + lost.s1})`};
+  const fin = ms.find(m => m.round === 'F' && m.winner);
+  if (fin) return {cls: 'ch', txt: 'Weltmeister', sub: ''};
+  const next = ms.find(m => !m.winner);
+  const won = ms.filter(m => m.winner).length;
+  let sub = won ? `${won} ${won === 1 ? 'Sieg' : 'Siege'}` : '';
+  if (next) {
+    const d = start(next), opp = norm(next.p1) === k ? next.p2 : next.p1;
+    sub += (sub ? ' · ' : '') + `nächstes Spiel: ${next.roundName}${opp ? ' gegen ' + opp : ''}, ${d.toLocaleDateString('de-DE', {weekday: 'short', day: 'numeric', month: 'numeric'})} ${hm(d)} Uhr`;
+  } else sub += (sub ? ' · ' : '') + 'nächste Runde: Termin noch offen';
+  return {cls: 'in', txt: 'noch dabei', sub};
+}
+let onlyIn = false;
+function playersView(q) {
+  const names = (D.draw && D.draw.length ? D.draw : [...new Set(D.matches.flatMap(m => [m.p1, m.p2]).filter(Boolean))]);
+  let list = names.map(n => ({n, p: pl(n) || {}, s: playerStatus(n)}));
+  list.sort((a, b) => (a.p.rank || 9999) - (b.p.rank || 9999) || a.n.localeCompare(b.n, 'de'));
+  const inCount = list.filter(x => x.s.cls !== 'out').length;
+  if (onlyIn) list = list.filter(x => x.s.cls !== 'out');
+  if (q) list = list.filter(x => (x.n + ' ' + (x.p.country || '')).toLowerCase().includes(q));
+  const meta = RANKDATE ? new Date(RANKDATE + 'T12:00:00').toLocaleDateString('de-DE', {day: 'numeric', month: 'long', year: 'numeric'}) : '';
+  const head = `<div class="chips" style="margin-top:14px"><button class="chip" data-f="0" aria-pressed="${!onlyIn}">Alle 128</button><button class="chip" data-f="1" aria-pressed="${onlyIn}">Noch dabei (${inCount})</button></div>
+  <div class="sess">Sortiert nach PDC-Weltrangliste${meta ? ' (Stand ' + esc(meta) + ')' : ''}. Ohne Platz: Spieler außerhalb der Rangliste, meist internationale Qualifikanten. Antippen für Infos.</div>`;
+  const rows = list.map(x => `<div class="m${x.p.country === 'Deutschland' ? ' de' : ''}${x.s.cls === 'out' ? ' out' : ''}" role="button" tabindex="0" data-pn="${esc(x.n)}" aria-expanded="${openP.has(x.n)}">
+    <div class="pr"><span class="rk">${x.p.rank || '–'}</span><span class="nm">${esc(x.n)}${ctry(x.n)}</span><span class="st ${x.s.cls}">${x.s.txt}</span>
+    ${x.s.sub ? `<span class="sub">${esc(x.s.sub)}</span>` : ''}</div>
+    <div class="sets">${x.p.money ? `Preisgeld in der Rangliste: ${esc(x.p.money)}` : ''}${playerInfo(x.n)}</div></div>`).join('');
+  return head + `<div class="list">${rows || '<div class="empty">Kein Spieler gefunden.</div>'}</div>`;
+}
+const openP = new Set();
+
 function render() {
   if (!D) return;
   for (const t of document.querySelectorAll('.tab')) t.setAttribute('aria-selected', t.dataset.v === view);
@@ -269,6 +323,8 @@ function render() {
   $('#q').hidden = view === 'baum';
   if (view === 'baum') {
     html = bracket();
+  } else if (view === 'spieler') {
+    html = playersView(q);
   } else if (view === 'heute') {
     const today = localDay(new Date());
     let day = ms.filter(m => localDay(start(m)) === today);
@@ -283,6 +339,7 @@ function render() {
   } else {
     html = grouped(ms.filter(m => state(m) === 'open'), false); empty = 'Keine anstehenden Spiele.';
   }
+  progress();
   $('#out').innerHTML = html || `<div class="empty">${q ? 'Kein Spiel mit diesem Namen.' : empty}</div>`;
   hero();
 }
@@ -297,11 +354,13 @@ $('#q').addEventListener('input', render);
 const toggle = e => {
   if (e.target.closest('a')) return;
   const b = e.target.closest('.m'); if (!b) return;
+  if (b.dataset.pn != null) { const p = b.dataset.pn; openP.has(p) ? openP.delete(p) : openP.add(p); b.setAttribute('aria-expanded', openP.has(p)); return; }
   const n = +b.dataset.no; open.has(n) ? open.delete(n) : open.add(n);
   b.setAttribute('aria-expanded', open.has(n));
 };
 $('#out').addEventListener('click', e => {
   const c = e.target.closest('.chip');
+  if (c && c.dataset.f != null) { onlyIn = c.dataset.f === '1'; render(); return; }
   if (c) { bq = +c.dataset.q; try { localStorage.setItem('dartswm-bq', bq); } catch (x) {} render(); return; }
   toggle(e);
 });
@@ -314,7 +373,7 @@ async function load() {
     D = await r.json();
     if (!PI.size) try {
       const rp = await fetch('players.json', {cache: 'no-store'});
-      if (rp.ok) PI = new Map(Object.entries(await rp.json()).map(([k, v]) => [norm(k), v]));
+      if (rp.ok) { const pj = await rp.json(); RANKDATE = pj._meta?.rankingDate; delete pj._meta; PI = new Map(Object.entries(pj).map(([k, v]) => [norm(k), v])); }
     } catch (x) {}
     const u = new Date(D.updated);
     $('#foot').innerHTML = `Stand der Daten: ${esc(u.toLocaleString('de-DE', {weekday:'short', day:'numeric', month:'numeric', hour:'2-digit', minute:'2-digit'}))} Uhr. Uhrzeiten in deiner Ortszeit; angegeben ist der Beginn der Session, nicht des einzelnen Spiels. (1) bis (32) = Setzplatz, Q = internationaler Qualifikant. Alter und Erfolge aus den Wikipedia-Artikeln der Spieler.<br>Quelle: <a href="${esc(D.source)}">Wikipedia, „2027 PDC World Darts Championship“</a>, Lizenz CC BY-SA 4.0.`;

@@ -2,7 +2,7 @@
 """Liest Spielplan, Ergebnisse und Setzliste der PDC-WM 2027 aus Wikipedia
 (en.wikipedia.org, Artikel '2027 PDC World Darts Championship', CC BY-SA 4.0)
 und schreibt sie als data.json. Mit --players zusätzlich players.json: Land, Geburtsdatum,
-Spitzname und beste Ergebnisse der Spieler aus ihren Wikipedia-Artikeln.  Aufruf: python3 update.py [ausgabe.json] [--players]"""
+Spitzname und beste Ergebnisse der Spieler aus ihren Wikipedia-Artikeln, dazu die PDC-Weltrangliste.  Aufruf: python3 update.py [ausgabe.json] [--players]"""
 import json, os, re, sys, urllib.request, datetime
 
 TITLE = "2027_PDC_World_Darts_Championship"
@@ -176,6 +176,30 @@ def players(text):
         p["wiki"] = "https://en.wikipedia.org/wiki/" + real.replace(" ", "_")
     return res
 
+def world_rankings():
+    """PDC-Weltrangliste aus Wikipedias Datenmodul: {Name: (Platz, Preisgeld)} und Stand."""
+    url = "https://en.wikipedia.org/w/index.php?title=Module:DartsRankings/data/PDC_Rankings&action=raw"
+    req = urllib.request.Request(url, headers={"User-Agent": "darts-wm-app/1.0 (personal use)"})
+    lua = urllib.request.urlopen(req, timeout=30).read().decode("utf-8")
+    block = lua[lua.index("data.rankings"):]
+    block = block[:block.index("}\n")] if "}\n" in block else block
+    ranks = {m.group(1): (int(m.group(2)), m.group(3)) for m in
+             re.finditer(r'\{\s*"([^"]+)"\s*,\s*(\d+)\s*,\s*"([^"]*)"\s*\}', block)}
+    up = re.search(r"data\.updated\s*=\s*\{\s*day\s*=\s*(\d+),\s*month\s*=\s*'(\w+)'\s*,\s*year\s*=\s*(\d+)", lua)
+    stand = f"{up.group(3)}-{MONTHS[up.group(2)]:02d}-{int(up.group(1)):02d}" if up else None
+    return ranks, stand
+
+def add_rankings(pinfo):
+    ranks, stand = world_rankings()
+    import unicodedata
+    norm = lambda s: unicodedata.normalize("NFD", s.replace("ł", "l").replace("ø", "o")).encode("ascii", "ignore").decode().lower().replace("’", "'").strip()
+    by = {norm(k): v for k, v in ranks.items()}
+    for name, p in pinfo.items():
+        r = by.get(norm(name))
+        if r: p["rank"], p["money"] = r
+    pinfo["_meta"] = {"rankingDate": stand}
+    return pinfo
+
 def draw_order(text):
     """Die 128 Spieler in der Reihenfolge des Turnierbaums (Abschnitte 1-8, Plätze 1-16)."""
     sec = text[text.index("==Draw=="):]
@@ -196,7 +220,7 @@ def main():
     draw = draw_order(text)
     assert len(draw) == 128, f"Turnierbaum: {len(draw)} statt 128 Plätze"
     if "--players" in sys.argv:  # Spielerinfos nur auf Wunsch (ändern sich im Turnier nicht)
-        pinfo = players(text)
+        pinfo = add_rankings(players(text))
         pout = os.path.join(os.path.dirname(os.path.abspath(out)), "players.json")
         with open(pout, "w", encoding="utf-8") as f: json.dump(pinfo, f, ensure_ascii=False, separators=(",", ":"))
         print(f"{len(pinfo)} Spieler, {sum('born' in p for p in pinfo.values())} mit Artikel -> {pout}")
