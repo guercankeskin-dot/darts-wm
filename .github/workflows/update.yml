@@ -1,0 +1,39 @@
+# Holt Spielplan und Ergebnisse von Wikipedia und speichert sie in data.json.
+# Läuft während der WM alle 30 Minuten von 12 bis 1 Uhr (UTC); GitHub kann ein paar Minuten später starten.
+name: Ergebnisse aktualisieren
+on:
+  schedule:
+    - cron: "*/30 12-23 * 12,1 *"
+    - cron: "15 0 * 12,1 *"
+  workflow_dispatch: {}
+permissions:
+  contents: write
+concurrency:
+  group: update
+  cancel-in-progress: false
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Nach dem 4. Januar 2027 nichts mehr tun
+        id: date
+        run: |
+          if [ "$(date -u +%Y%m%d)" -gt 20270104 ]; then echo "skip=1" >> "$GITHUB_OUTPUT"; fi
+      - name: Daten holen
+        if: steps.date.outputs.skip != '1'
+        run: python3 -I update.py new.json
+      - name: Speichern, wenn sich etwas geändert hat
+        if: steps.date.outputs.skip != '1'
+        run: |
+          changed=$(python3 -I -c "import json;a=json.load(open('data.json'));b=json.load(open('new.json'));print(int(a['matches']!=b['matches'] or a.get('draw')!=b.get('draw')))")
+          if [ "$changed" = "1" ]; then
+            mv new.json data.json
+            git config user.name "github-actions[bot]"
+            git config user.email "41898283+github-actions[bot]@users.noreply.github.com"
+            git add data.json
+            git commit -m "Ergebnisse aktualisiert"
+            git push
+          else
+            rm new.json; echo "Keine neuen Ergebnisse."
+          fi
