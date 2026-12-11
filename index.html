@@ -29,6 +29,8 @@ header{background:var(--board);color:#f1f0ee;padding:18px max(4vw,16px) 0}
 h1{margin:0;font-size:34px;line-height:1.05;letter-spacing:.2px}
 h1 b{color:var(--red)}
 .sub{color:#b9b8be;font-size:14px;margin-top:4px}
+.top{position:relative;padding-right:88px;min-height:78px}
+.clock{position:absolute;right:0;top:-6px;width:80px;height:80px;filter:drop-shadow(0 2px 4px rgba(0,0,0,.6))}
 .hero{margin:16px 0 0;background:#1f1f23;border-radius:14px 14px 0 0;padding:16px 16px 18px;border-top:4px solid var(--red)}
 .hero .lbl{font-size:13px;color:#b9b8be}
 .hero .vs{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 14px;margin-top:8px;align-items:center}
@@ -106,8 +108,11 @@ footer a{color:inherit}
 </head>
 <body>
 <header><div class="wrap">
-  <h1>Darts-WM <b>2027</b></h1>
-  <div class="sub">Alexandra Palace, London · 11. Dez. 2026 – 3. Jan. 2027</div>
+  <div class="top">
+    <h1>Darts-WM <b>2027</b></h1>
+    <div class="sub">Alexandra Palace, London · <span style="white-space:nowrap">11. Dez. 2026 – 3. Jan. 2027</span></div>
+    <svg class="clock" id="clock" viewBox="-50 -50 100 100" role="img" aria-label="Uhrzeit"></svg>
+  </div>
   <div class="prog" id="prog" hidden><div class="bar"><i id="progbar"></i></div><span id="progtxt"></span></div>
   <div class="lst" id="lst">Verbinde mit Wikipedia …</div>
   <div class="hero" id="hero"><div class="lbl">Daten werden geladen …</div></div>
@@ -438,6 +443,47 @@ setInterval(liveStatus, 5 * 1000);
 setInterval(loadStored, 10 * 60 * 1000);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) checkLive(); });
 }
+// Analoge Uhr im Stil eines klassischen Chronographen
+(function () {
+  const svg = document.getElementById('clock');
+  const P = (r, a) => [(r * Math.sin(a * Math.PI / 180)).toFixed(2), (-r * Math.cos(a * Math.PI / 180)).toFixed(2)];
+  const tick = (r1, r2, a, w, c) => { const [x1, y1] = P(r1, a), [x2, y2] = P(r2, a); return `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${c}" stroke-width="${w}"/>`; };
+  let g = '<defs><radialGradient id="ck-d" cx="50%" cy="40%" r="60%"><stop offset="0" stop-color="#26262a"/><stop offset="1" stop-color="#0b0b0c"/></radialGradient>'
+        + '<linearGradient id="ck-c" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f4f4f4"/><stop offset=".5" stop-color="#8d8f93"/><stop offset="1" stop-color="#dcdcdc"/></linearGradient></defs>';
+  // Gehäuse und Lünette mit Tachymeter-Skala
+  g += '<circle r="49.5" fill="url(#ck-c)"/><circle r="47" fill="#101012"/>';
+  for (let i = 0; i < 60; i++) g += tick(46, i % 5 ? 44.3 : 42.8, i * 6 + 3, i % 5 ? .5 : .9, '#e8e8e8');
+  g += `<circle cx="0" cy="-44.3" r="1.3" fill="#e8e8e8"/>`;
+  // Zifferblatt
+  g += '<circle r="41" fill="url(#ck-d)" stroke="#3a3a3e" stroke-width=".6"/>';
+  for (let i = 0; i < 60; i++) g += tick(40, i % 5 ? 38.4 : 37.6, i * 6, i % 5 ? .35 : .6, '#d9d9d9');
+  for (let i = 0; i < 12; i++) if (i % 3) g += tick(36.5, 29.5, i * 30, 2.4, '#f2efe6');
+  g += tick(36.5, 30.5, 0, 2.4, '#f2efe6') + tick(36.5, 31, 90, 2.4, '#f2efe6') + tick(36.5, 31, 270, 2.4, '#f2efe6');
+  // Totalisatoren bei 3, 6 und 9 Uhr
+  const sub = (cx, cy, n) => {
+    let t = `<g transform="translate(${cx} ${cy})"><circle r="9.6" fill="#141416" stroke="#4a4a4f" stroke-width=".5"/>`;
+    for (let i = 0; i < n; i++) t += tick(9.4, i % (n / 4 | 0 || 1) ? 8.2 : 7.4, i * 360 / n, .35, '#cfcfcf');
+    return t + '</g>';
+  };
+  g += sub(-19, 0, 60) + sub(19, 0, 30) + sub(0, 19, 12);
+  // Zeiger
+  const hand = (id, len, tail, w, c, extra = '') => `<g id="${id}"><line x1="0" y1="${tail}" x2="0" y2="${-len}" stroke="${c}" stroke-width="${w}" stroke-linecap="round"/>${extra}</g>`;
+  g += `<g transform="translate(-19 0)">${hand('ck-s9', 8, 1.5, .8, '#f2f2f2')}<circle r="1" fill="#f2f2f2"/></g>`;
+  g += `<g transform="translate(19 0)">${hand('ck-s3', 8, 1.5, .8, '#f2f2f2')}<circle r="1" fill="#f2f2f2"/></g>`;
+  g += `<g transform="translate(0 19)">${hand('ck-s6', 8, 1.5, .8, '#f2f2f2')}<circle r="1" fill="#f2f2f2"/></g>`;
+  g += hand('ck-h', 22, 5, 3.4, '#f4f2ea', '<line x1="0" y1="-6" x2="0" y2="-20" stroke="#cfe6c8" stroke-width="1.4"/>');
+  g += hand('ck-m', 34, 6, 2.6, '#f4f2ea', '<line x1="0" y1="-8" x2="0" y2="-32" stroke="#cfe6c8" stroke-width="1"/>');
+  g += hand('ck-c', 39, 9, .7, '#f4f4f4') + '<circle r="2.2" fill="#e9e9e9"/><circle r=".9" fill="#555"/>';
+  svg.innerHTML = g;
+  const rot = (id, a) => svg.querySelector('#' + id).setAttribute('transform', `rotate(${a.toFixed(2)})`);
+  function draw() {
+    const d = new Date(), s = d.getSeconds() + d.getMilliseconds() / 1000, m = d.getMinutes() + s / 60, h = d.getHours() % 12 + m / 60;
+    rot('ck-h', h * 30); rot('ck-m', m * 6); rot('ck-s9', Math.floor(s * 4) / 4 * 6);
+    rot('ck-c', 0); rot('ck-s3', 0); rot('ck-s6', 0);
+    svg.setAttribute('aria-label', 'Uhrzeit ' + d.toLocaleTimeString('de-DE', {hour: '2-digit', minute: '2-digit'}));
+  }
+  draw(); setInterval(draw, 250);
+})();
 </script>
 </body>
 </html>
