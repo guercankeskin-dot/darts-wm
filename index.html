@@ -61,6 +61,9 @@ main{padding:14px max(4vw,12px) 40px}
 .sc.w{color:var(--red)}
 .info{display:flex;justify-content:space-between;gap:8px;font-size:12px;color:var(--mute);margin-bottom:3px}
 .live{color:var(--red);font-weight:600}
+.live::before{content:"";display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--red);margin-right:5px;vertical-align:1px;animation:pulse 1.4s ease-in-out infinite}
+@keyframes pulse{50%{opacity:.25}}
+@media (prefers-reduced-motion:reduce){.live::before{animation:none}}
 .sets{display:none;margin-top:8px;font-size:13px;color:var(--mute)}
 .m[aria-expanded=true] .sets{display:block}
 .sets span{display:inline-block;margin-right:10px;white-space:nowrap}
@@ -134,6 +137,11 @@ const start = m => new Date(`${m.date}T${m.time}:00Z`);
 const localDay = d => `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
 const dayLabel = d => d.toLocaleDateString('de-DE', {weekday:'long', day:'numeric', month:'long'});
 const hm = d => d.toLocaleTimeString('de-DE', {hour:'2-digit', minute:'2-digit'});
+const sc = (m, i) => {
+  if (m.s1 != null) return i === 1 ? m.s1 : m.s2;
+  if (!m.sets.length) return '';
+  return m.sets.filter(x => i === 1 ? x[0] > x[1] : x[1] > x[0]).length;
+};
 const state = m => m.winner ? 'done' : (m.s1 != null || m.sets.length) && Date.now() > start(m) ? 'live' : 'open';
 const name = (n, k) => n ? esc(n) : `<span style="color:var(--mute)">noch offen</span>`;
 const norm = n => String(n || '').replace(/ł/g, 'l').replace(/Ł/g, 'L').replace(/ø/g, 'o').replace(/đ/g, 'd').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[’‘`]/g, "'").toLowerCase().replace(/([aou])e/g, '$1').trim();  // Grüllich = Gruellich
@@ -168,12 +176,12 @@ const seed = n => D.seeds[n] ? `<span class="sd">${D.seeds[n] === 'Q' ? 'Q' : '(
 function matchRow(m) {
   const st = state(m), w1 = m.winner === 1, w2 = m.winner === 2;
   const c1 = m.winner ? (w1 ? 'w' : 'l') : '', c2 = m.winner ? (w2 ? 'w' : 'l') : '';
-  const sets = m.sets.length ? m.sets.map((s, i) => `<span>Satz ${i+1}: ${s[0]}:${s[1]}</span>`).join('') : 'Noch keine Satzergebnisse.';
+  const sets = m.sets.length ? m.sets.map((s, i) => `<span>Satz ${i+1}: ${s[0]}:${s[1]}</span>`).join('') + (st === 'live' ? '<br>Spielstand in Sätzen, laufender Satz noch nicht eingetragen.' : '') : 'Noch keine Satzergebnisse.';
   const tag = st === 'live' ? '<span class="live">läuft</span>' : st === 'done' ? 'beendet' : '';
   return `<div class="m${isDe(m) ? ' de' : ''}" role="button" tabindex="0" data-no="${m.no}" aria-expanded="${open.has(m.no)}">
     <div class="info"><span>${esc(m.roundName)} · Spiel ${m.no}</span>${tag}</div>
-    <div class="row"><span class="p ${c1}">${name(m.p1)}${seed(m.p1)}${ctry(m.p1)}</span><span class="avg">${m.avg1 ? m.avg1.toFixed(2) : ''}</span><span class="sc ${w1 ? 'w' : ''}">${m.s1 ?? ''}</span></div>
-    <div class="row"><span class="p ${c2}">${name(m.p2)}${seed(m.p2)}${ctry(m.p2)}</span><span class="avg">${m.avg2 ? m.avg2.toFixed(2) : ''}</span><span class="sc ${w2 ? 'w' : ''}">${m.s2 ?? ''}</span></div>
+    <div class="row"><span class="p ${c1}">${name(m.p1)}${seed(m.p1)}${ctry(m.p1)}</span><span class="avg">${m.avg1 ? m.avg1.toFixed(2) : ''}</span><span class="sc ${w1 ? 'w' : ''}">${sc(m, 1)}</span></div>
+    <div class="row"><span class="p ${c2}">${name(m.p2)}${seed(m.p2)}${ctry(m.p2)}</span><span class="avg">${m.avg2 ? m.avg2.toFixed(2) : ''}</span><span class="sc ${w2 ? 'w' : ''}">${sc(m, 2)}</span></div>
     <div class="sets">${sets}${m.avg1 ? '<br>Zahl rechts: 3-Dart-Average' : ''}${playerInfo(m.p1)}${playerInfo(m.p2)}</div>
   </div>`;
 }
@@ -219,8 +227,8 @@ function hero() {
   const d = start(m), cls = i => m.winner ? (m.winner === i ? 'w' : 'l') : '';
   const when = localDay(d) === localDay(new Date()) ? 'heute' : d.toLocaleDateString('de-DE', {weekday:'short', day:'numeric', month:'numeric'});
   $('#hero').innerHTML = `<div class="lbl">${esc(lbl)}</div>
-    <div class="vs"><span class="pn ${cls(1)}">${m.p1 ? esc(m.p1) : 'noch offen'}</span><span class="big ${cls(1)}">${m.s1 ?? ''}</span>
-    <span class="pn ${cls(2)}">${m.p2 ? esc(m.p2) : 'noch offen'}</span><span class="big ${cls(2)}">${m.s2 ?? ''}</span></div>
+    <div class="vs"><span class="pn ${cls(1)}">${m.p1 ? esc(m.p1) : 'noch offen'}</span><span class="big ${cls(1)}">${sc(m, 1)}</span>
+    <span class="pn ${cls(2)}">${m.p2 ? esc(m.p2) : 'noch offen'}</span><span class="big ${cls(2)}">${sc(m, 2)}</span></div>
     <div class="meta">${esc(m.roundName)} · ${esc(when)}, Session ab ${hm(d)} Uhr</div>`;
 }
 
@@ -262,7 +270,7 @@ function bnode(n, L) {
   let sa = '', sb = '', ca = '', cb = '';
   if (m) {
     const flip = n.a ? norm(m.p1) !== norm(n.a) : false;
-    sa = (flip ? m.s2 : m.s1) ?? ''; sb = (flip ? m.s1 : m.s2) ?? '';
+    sa = sc(m, flip ? 2 : 1); sb = sc(m, flip ? 1 : 2);
     if (m.winner) { const w = norm(m.winner === 1 ? m.p1 : m.p2); ca = w === norm(n.a) ? 'w' : 'l'; cb = ca === 'w' ? 'l' : 'w'; }
   }
   const nm = (x, c) => x ? `<span class="n ${c}">${esc(x)}${seed(x)}</span>` : `<span class="n o">offen</span>`;
