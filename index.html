@@ -95,6 +95,9 @@ footer a{color:inherit}
 .prog .bar{flex:1;height:6px;border-radius:3px;background:#2c2c31;overflow:hidden;max-width:260px}
 .prog .bar i{display:block;height:100%;background:var(--red);border-radius:3px;width:0}
 .prog b{color:#fff;font-family:"Barlow Condensed",sans-serif;font-size:18px}
+.lst{font-size:12.5px;color:#8e8d93;margin-top:4px}
+.lst.on::before{content:"";display:inline-block;width:7px;height:7px;border-radius:50%;background:#2ecc71;margin-right:6px;vertical-align:1px}
+.lst.off::before{content:"";display:inline-block;width:7px;height:7px;border-radius:50%;background:#8e8d93;margin-right:6px;vertical-align:1px}
 @media (prefers-reduced-motion:no-preference){.m{transition:background .15s}.m:not(.de):hover{background:light-dark(#e2e0dc,#232327)}}
 </style>
 </head>
@@ -103,6 +106,7 @@ footer a{color:inherit}
   <h1>Darts-WM <b>2027</b></h1>
   <div class="sub">Alexandra Palace, London · 11. Dez. 2026 – 3. Jan. 2027</div>
   <div class="prog" id="prog" hidden><div class="bar"><i id="progbar"></i></div><span id="progtxt"></span></div>
+  <div class="lst" id="lst">Verbinde mit Wikipedia …</div>
   <div class="hero" id="hero"><div class="lbl">Daten werden geladen …</div></div>
   <nav role="tablist">
     <button class="tab" role="tab" id="t-heute" data-v="heute">Heute</button>
@@ -118,6 +122,7 @@ footer a{color:inherit}
   <div id="out"></div>
 </div></main>
 <footer><div class="wrap" id="foot">Uhrzeiten in deiner Ortszeit. Angegeben ist der Beginn der Session, nicht des einzelnen Spiels.</div></footer>
+<script src="wiki.js"></script>
 <script>
 {
 const $ = s => document.querySelector(s);
@@ -131,7 +136,7 @@ const dayLabel = d => d.toLocaleDateString('de-DE', {weekday:'long', day:'numeri
 const hm = d => d.toLocaleTimeString('de-DE', {hour:'2-digit', minute:'2-digit'});
 const state = m => m.winner ? 'done' : (m.s1 != null || m.sets.length) && Date.now() > start(m) ? 'live' : 'open';
 const name = (n, k) => n ? esc(n) : `<span style="color:var(--mute)">noch offen</span>`;
-const norm = n => String(n || '').replace(/ł/g, 'l').replace(/Ł/g, 'L').replace(/ø/g, 'o').replace(/đ/g, 'd').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[’‘`]/g, "'").toLowerCase().trim();
+const norm = n => String(n || '').replace(/ł/g, 'l').replace(/Ł/g, 'L').replace(/ø/g, 'o').replace(/đ/g, 'd').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[’‘`]/g, "'").toLowerCase().replace(/([aou])e/g, '$1').trim();  // Grüllich = Gruellich
 let PI = new Map();
 const pl = n => PI.get(norm(n)) || null;
 let RANKDATE = null;
@@ -366,25 +371,64 @@ $('#out').addEventListener('click', e => {
 });
 $('#out').addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggle(e); } });
 
-async function load() {
+// Daten: zuerst die gespeicherte data.json (schnell), dann jede Minute direkt bei Wikipedia nachfragen.
+const WIKI = 'https://en.wikipedia.org/w/api.php?format=json&origin=*&titles=2027_PDC_World_Darts_Championship';
+let liveRev = null, lastCheck = null, liveOk = null, changedAt = null;
+function footer() {
+  const u = changedAt || (D && D.updated ? new Date(D.updated) : null);
+  $('#foot').innerHTML = `${u ? (changedAt ? 'Letzte Bearbeitung des Wikipedia-Artikels: ' : 'Letzte Änderung der Daten: ') + esc(u.toLocaleString('de-DE', {weekday:'short', day:'numeric', month:'numeric', hour:'2-digit', minute:'2-digit'})) + ' Uhr. ' : ''}Uhrzeiten in deiner Ortszeit; angegeben ist der Beginn der Session, nicht des einzelnen Spiels. (1) bis (32) = Setzplatz, Q = internationaler Qualifikant. Alter und Erfolge aus den Wikipedia-Artikeln der Spieler.<br>Quelle: <a href="https://en.wikipedia.org/wiki/2027_PDC_World_Darts_Championship">Wikipedia, „2027 PDC World Darts Championship“</a>, Lizenz CC BY-SA 4.0.`;
+}
+function liveStatus() {
+  const el = $('#lst'); if (!el) return;
+  if (liveOk === null) { el.textContent = 'Verbinde mit Wikipedia …'; el.className = 'lst'; return; }
+  if (!liveOk) { el.textContent = 'Live-Abfrage gerade nicht möglich · gespeicherte Daten'; el.className = 'lst off'; return; }
+  const sec = Math.max(0, Math.round((Date.now() - lastCheck) / 1000));
+  el.textContent = `Live von Wikipedia · geprüft vor ${sec < 60 ? sec + ' s' : Math.round(sec / 60) + ' min'}`;
+  el.className = 'lst on';
+}
+async function loadStored() {
   try {
     const r = await fetch('data.json?t=' + Date.now(), {cache: 'no-store'});
     if (!r.ok) throw new Error(r.status);
-    D = await r.json();
-    if (!PI.size) try {
-      const rp = await fetch('players.json', {cache: 'no-store'});
-      if (rp.ok) { const pj = await rp.json(); RANKDATE = pj._meta?.rankingDate; delete pj._meta; PI = new Map(Object.entries(pj).map(([k, v]) => [norm(k), v])); }
-    } catch (x) {}
-    const u = new Date(D.updated);
-    $('#foot').innerHTML = `Stand der Daten: ${esc(u.toLocaleString('de-DE', {weekday:'short', day:'numeric', month:'numeric', hour:'2-digit', minute:'2-digit'}))} Uhr. Uhrzeiten in deiner Ortszeit; angegeben ist der Beginn der Session, nicht des einzelnen Spiels. (1) bis (32) = Setzplatz, Q = internationaler Qualifikant. Alter und Erfolge aus den Wikipedia-Artikeln der Spieler.<br>Quelle: <a href="${esc(D.source)}">Wikipedia, „2027 PDC World Darts Championship“</a>, Lizenz CC BY-SA 4.0.`;
-    render();
+    const d = await r.json();
+    if (!liveRev) D = d;   // Live-Daten von Wikipedia sind neuer, nicht überschreiben
+  } catch (e) {}
+  if (!PI.size) try {
+    const rp = await fetch('players.json', {cache: 'no-store'});
+    if (rp.ok) { const pj = await rp.json(); RANKDATE = pj._meta?.rankingDate; delete pj._meta; PI = new Map(Object.entries(pj).map(([k, v]) => [norm(k), v])); }
+  } catch (x) {}
+  if (D) { footer(); render(); }
+  else $('#hero').innerHTML = '<div class="lbl">Die Daten werden geladen …</div>';
+}
+let checking = false;
+async function checkLive() {
+  if (checking || document.hidden || typeof WikiParse === 'undefined') return;
+  checking = true;
+  try {
+    const r = await fetch(WIKI + '&action=query&prop=info', {cache: 'no-store'});
+    const page = Object.values((await r.json()).query.pages)[0];
+    if (page.lastrevid !== liveRev) {   // nur bei einer Änderung den ganzen Artikel laden
+      const c = await fetch(WIKI + '&action=query&prop=revisions&rvprop=content|timestamp|ids&rvslots=main&formatversion=2', {cache: 'no-store'});
+      const rev = (await c.json()).query.pages[0].revisions[0];
+      const p = WikiParse.parse(rev.slots.main.content);
+      D = Object.assign(D || {}, {matches: p.matches, seeds: p.seeds, draw: p.draw.length === 128 ? p.draw : (D && D.draw) || p.draw});
+      changedAt = new Date(rev.timestamp);
+      liveRev = page.lastrevid;
+      footer(); render();
+    }
+    lastCheck = Date.now(); liveOk = true;
   } catch (e) {
-    if (!D) $('#hero').innerHTML = '<div class="lbl">Die Daten konnten nicht geladen werden. Bitte die Seite neu laden.</div>';
+    liveOk = false;
   }
+  checking = false;
+  liveStatus();
 }
 setView(location.hash.slice(1));
-load();
-setInterval(load, 5 * 60 * 1000);
+loadStored().then(checkLive);
+setInterval(checkLive, 60 * 1000);
+setInterval(liveStatus, 5 * 1000);
+setInterval(loadStored, 10 * 60 * 1000);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) checkLive(); });
 }
 </script>
 </body>

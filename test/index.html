@@ -1,0 +1,432 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Darts-WM 2026 · Testversion</title>
+<meta name="theme-color" content="#141416">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Darts-WM">
+<link rel="manifest" href="../manifest.json">
+<link rel="icon" href="../icon-192.png">
+<link rel="apple-touch-icon" href="../icon-180.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: knapp und sachlich, wie ein Spielplan-Aushang an der Halle
+   IDEA: die Anzeigetafel am Oche: Namen links, Satzstand groß rechts
+   PICTURE: die große Karte "Nächstes Spiel" oben, darunter die Liste
+   COLOUR and TYPE: Dartboard-Schwarz, Board-Rot als Akzent; Barlow Condensed für Zahlen und Titel
+   LAYOUT: eine Spalte, max. 640px, Reiter oben, Spiele als Zeilen */
+:root{color-scheme:light dark;--bg:light-dark(#f4f3f1,#111113);--card:light-dark(#e9e7e3,#1c1c1f);--de:#fff;--deink:#141416;--ink:light-dark(#141416,#f1f0ee);--mute:light-dark(#6b6a70,#9d9ca3);--line:light-dark(#e4e2df,#2c2c31);--red:#c8102e;--board:#141416}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 Barlow,system-ui,sans-serif;overflow-x:clip}
+.num,h1,.tab,.big{font-family:"Barlow Condensed",Barlow,sans-serif}
+header{background:var(--board);color:#f1f0ee;padding:18px max(4vw,16px) 0}
+.wrap{max-width:640px;margin:0 auto}
+h1{margin:0;font-size:34px;line-height:1.05;letter-spacing:.2px}
+h1 b{color:var(--red)}
+.sub{color:#b9b8be;font-size:14px;margin-top:4px}
+.hero{margin:16px 0 0;background:#1f1f23;border-radius:14px 14px 0 0;padding:16px 16px 18px;border-top:4px solid var(--red)}
+.hero .lbl{font-size:13px;color:#b9b8be}
+.hero .vs{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 14px;margin-top:8px;align-items:center}
+.hero .pn{font-size:21px;font-weight:600;overflow-wrap:anywhere}
+.hero .big{font-size:40px;font-weight:700;text-align:right;line-height:1}
+.hero .w{color:#fff}.hero .l{color:#8e8d93}
+.hero .meta{margin-top:10px;font-size:14px;color:#b9b8be}
+nav{display:flex;gap:4px;margin-top:14px}
+.tab{flex:1;appearance:none;border:0;background:transparent;color:#b9b8be;font-size:clamp(15px,4.3vw,19px);font-weight:600;padding:12px 2px;min-height:44px;border-bottom:3px solid transparent;cursor:pointer}
+.tab[aria-selected=true]{color:#fff;border-bottom-color:var(--red)}
+.tab:focus-visible,input:focus-visible,.m:focus-visible{outline:2px solid var(--red);outline-offset:2px}
+main{padding:14px max(4vw,12px) 40px}
+.search{width:100%;font:16px Barlow,sans-serif;padding:11px 14px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);min-height:44px}
+.day{margin:22px 0 6px;font-weight:600;font-size:15px}
+.sess{font-size:13px;color:var(--mute);margin:12px 2px 6px}
+.list{background:var(--card);border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.m{display:block;width:100%;text-align:left;font:inherit;color:inherit;background:none;border:0;border-top:1px solid var(--line);padding:10px 14px;cursor:pointer}
+.m:first-child{border-top:0}
+.m.de{background:var(--de);color:var(--deink);--mute:#6b6a70;--line:#e4e2df}
+.ctry{font-size:12px;color:var(--mute);margin-left:5px;white-space:nowrap}
+.pi{margin-top:10px;padding-top:8px;border-top:1px dashed var(--line);font-size:13.5px;line-height:1.45}
+.pi b{font-weight:600}.pi .mu{color:var(--mute)}.pi a{color:inherit}
+.legend{font-size:13px;color:var(--mute);margin:10px 2px 0}.legend i{display:inline-block;width:12px;height:12px;border-radius:3px;background:#fff;border:1px solid #ccc;vertical-align:-1px;margin-right:6px}
+.row{display:grid;grid-template-columns:minmax(0,1fr) auto 2.2em;gap:2px 10px;align-items:baseline}
+.p{overflow-wrap:anywhere}
+.p.w{font-weight:600}.p.l{color:var(--mute)}
+.sd{font-size:12px;color:var(--mute);margin-left:5px;white-space:nowrap}
+.avg{font-size:13px;color:var(--mute);text-align:right;white-space:nowrap}
+.sc{font-family:"Barlow Condensed",sans-serif;font-size:22px;font-weight:700;text-align:right;line-height:1.1}
+.sc.w{color:var(--red)}
+.info{display:flex;justify-content:space-between;gap:8px;font-size:12px;color:var(--mute);margin-bottom:3px}
+.live{color:var(--red);font-weight:600}
+.sets{display:none;margin-top:8px;font-size:13px;color:var(--mute)}
+.m[aria-expanded=true] .sets{display:block}
+.sets span{display:inline-block;margin-right:10px;white-space:nowrap}
+.empty{padding:28px 16px;text-align:center;color:var(--mute)}
+footer{font-size:13px;color:var(--mute);padding:0 max(4vw,12px) 40px}
+footer a{color:inherit}
+.chips{display:flex;flex-wrap:wrap;gap:6px;padding:2px 0 4px}
+.chip{flex:none;appearance:none;font:600 14px Barlow,sans-serif;padding:9px 14px;min-height:40px;border-radius:20px;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer}
+.chip[aria-pressed=true]{background:var(--red);border-color:var(--red);color:#fff}
+.bk{display:flex;gap:14px;overflow-x:auto;scroll-snap-type:x mandatory;margin-top:12px;padding:0 1px 8px}
+.col{flex:0 0 min(76vw,250px);display:flex;flex-direction:column;scroll-snap-align:start}
+.colh{font-weight:600;font-size:14px;margin-bottom:2px}.colh small{display:block;font-weight:400;color:var(--mute);font-size:12px}
+.slots{flex:1;display:flex;flex-direction:column}
+.slot{flex:1;display:flex;align-items:center;position:relative;padding:4px 0}
+.col:not(:last-child) .slot::after{content:"";position:absolute;right:-7px;width:7px;top:50%;border-top:1px solid var(--mute)}
+.col:not(:last-child) .slot:nth-child(odd)::before{content:"";position:absolute;right:-7px;top:50%;bottom:0;border-right:1px solid var(--mute)}
+.col:not(:last-child) .slot:nth-child(even)::before{content:"";position:absolute;right:-7px;top:0;bottom:50%;border-right:1px solid var(--mute)}
+.col:not(:first-child) .nd::before{content:"";position:absolute;left:-8px;width:8px;top:50%;border-top:1px solid var(--mute)}
+.nd{position:relative;width:100%;background:var(--card);border:1px solid var(--line);border-radius:9px;padding:6px 9px;font-size:14px}
+.nd.de{background:var(--de);color:var(--deink);--mute:#6b6a70;--line:#d8d6d2}
+.nd .r{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px;align-items:baseline}
+.nd .n{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.nd .n.w{font-weight:600}.nd .n.l{color:var(--mute)}.nd .n.o{color:var(--mute);font-style:italic}
+.nd .s{font-family:"Barlow Condensed",sans-serif;font-weight:700;font-size:17px}.nd .s.w{color:var(--red)}
+.nd .t{font-size:11.5px;color:var(--mute);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pr{display:grid;grid-template-columns:2.6em minmax(0,1fr) auto;gap:2px 10px;align-items:baseline}
+.pr .rk{font-family:"Barlow Condensed",sans-serif;font-weight:700;font-size:20px;text-align:right;color:var(--mute)}
+.pr .nm{font-weight:600;overflow-wrap:anywhere}.pr .sub{grid-column:2/4;font-size:13px;color:var(--mute)}
+.st{font-size:12.5px;font-weight:600;white-space:nowrap;padding:2px 8px;border-radius:10px}
+.st.in{background:#0a7a3b;color:#fff}.st.out{background:light-dark(#d3d1cd,#3a3a40);color:light-dark(#55545a,#c9c8ce)}.st.ch{background:var(--red);color:#fff}
+.m.out .nm{color:var(--mute);font-weight:500}
+.prog{display:flex;align-items:center;gap:10px;margin-top:10px;font-size:14px;color:#b9b8be}
+.prog .bar{flex:1;height:6px;border-radius:3px;background:#2c2c31;overflow:hidden;max-width:260px}
+.prog .bar i{display:block;height:100%;background:var(--red);border-radius:3px;width:0}
+.prog b{color:#fff;font-family:"Barlow Condensed",sans-serif;font-size:18px}
+.lst{font-size:12.5px;color:#8e8d93;margin-top:4px}
+.lst.on::before{content:"";display:inline-block;width:7px;height:7px;border-radius:50%;background:#2ecc71;margin-right:6px;vertical-align:1px}
+.lst.off::before{content:"";display:inline-block;width:7px;height:7px;border-radius:50%;background:#8e8d93;margin-right:6px;vertical-align:1px}
+@media (prefers-reduced-motion:no-preference){.m{transition:background .15s}.m:not(.de):hover{background:light-dark(#e2e0dc,#232327)}}
+</style>
+</head>
+<body>
+<header><div class="wrap">
+  <h1>Darts-WM <b>2026</b> <span style="font-size:18px;color:#b9b8be;font-weight:600">Testversion</span></h1>
+  <div class="sub">Alexandra Palace, London · 11. Dez. 2025 – 3. Jan. 2026 · alle Ergebnisse der Vorjahres-WM</div>
+  <div class="prog" id="prog" hidden><div class="bar"><i id="progbar"></i></div><span id="progtxt"></span></div>
+  <div class="lst" id="lst">Testversion: feste Daten der WM 2025/26, keine Live-Abfrage</div>
+  <div class="hero" id="hero"><div class="lbl">Daten werden geladen …</div></div>
+  <nav role="tablist">
+    <button class="tab" role="tab" id="t-heute" data-v="heute">Heute</button>
+    <button class="tab" role="tab" id="t-ergebnisse" data-v="ergebnisse">Ergebnisse</button>
+    <button class="tab" role="tab" id="t-anstehend" data-v="anstehend">Anstehend</button>
+    <button class="tab" role="tab" id="t-baum" data-v="baum">Baum</button>
+    <button class="tab" role="tab" id="t-spieler" data-v="spieler">Spieler</button>
+  </nav>
+</div></header>
+<main><div class="wrap">
+  <input class="search" id="q" type="search" placeholder="Spieler oder Land suchen" autocomplete="off">
+  <div class="legend" id="legend"><i></i>Weiß hinterlegt: Spiele mit deutscher Beteiligung. Spiel antippen für Sätze und Spielerinfos.</div>
+  <div id="out"></div>
+</div></main>
+<footer><div class="wrap" id="foot">Uhrzeiten in deiner Ortszeit. Angegeben ist der Beginn der Session, nicht des einzelnen Spiels.</div></footer>
+<script src="wiki.js"></script>
+<script>
+{
+const $ = s => document.querySelector(s);
+const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let D = null, view = 'heute', open = new Set();
+const VIEWS = ['heute','ergebnisse','anstehend','baum','spieler'];
+
+const start = m => new Date(`${m.date}T${m.time}:00Z`);
+const localDay = d => `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+const dayLabel = d => d.toLocaleDateString('de-DE', {weekday:'long', day:'numeric', month:'long'});
+const hm = d => d.toLocaleTimeString('de-DE', {hour:'2-digit', minute:'2-digit'});
+const state = m => m.winner ? 'done' : (m.s1 != null || m.sets.length) && Date.now() > start(m) ? 'live' : 'open';
+const name = (n, k) => n ? esc(n) : `<span style="color:var(--mute)">noch offen</span>`;
+const norm = n => String(n || '').replace(/ł/g, 'l').replace(/Ł/g, 'L').replace(/ø/g, 'o').replace(/đ/g, 'd').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[’‘`]/g, "'").toLowerCase().replace(/([aou])e/g, '$1').trim();  // Grüllich = Gruellich
+let PI = new Map();
+const pl = n => PI.get(norm(n)) || null;
+let RANKDATE = null;
+const isDe = m => [m.p1, m.p2].some(n => pl(n)?.country === 'Deutschland');
+function age(born) {
+  if (!born) return null;
+  const [y, mo, d] = born.split('-').map(Number), now = new Date();
+  return now.getFullYear() - y - ((now.getMonth() + 1 < mo || (now.getMonth() + 1 === mo && now.getDate() < d)) ? 1 : 0);
+}
+function playerInfo(n) {
+  if (!n) return '';
+  const p = pl(n);
+  if (!p) return `<div class="pi"><b>${esc(n)}</b> <span class="mu">· keine Infos</span></div>`;
+  const a = age(p.born), ev = p.events || [];
+  const head = [esc(p.country), a != null ? `${a} Jahre` : ''].filter(Boolean).join(' · ');
+  const wm = ev.find(e => e.event === 'WM');
+  const titles = ev.filter(e => e.stage === 'Sieger' && e.event !== 'WM');
+  const rank = ['Finale','Halbfinale','Viertelfinale','Achtelfinale'];
+  const best = ev.filter(e => e.event !== 'WM' && rank.includes(e.stage)).sort((x, y) => rank.indexOf(x.stage) - rank.indexOf(y.stage)).slice(0, 2);
+  let lines = [];
+  lines.push(`WM: ${wm ? esc(wm.stage === 'Sieger' ? `Weltmeister ${wm.years}` : `bestes Ergebnis ${wm.stage}${wm.years ? ' (' + wm.years + ')' : ''}`) : 'erste Teilnahme oder keine Angabe'}`);
+  if (titles.length) lines.push('Titel: ' + titles.map(e => esc(e.event) + (e.count > 1 ? ` (${e.count}×)` : ` ${esc(e.years)}`)).join(', '));
+  else if (best.length) lines.push('Beste Ergebnisse: ' + best.map(e => `${esc(e.event)} ${esc(e.stage)}`).join(', '));
+  return `<div class="pi"><b>${esc(n)}</b>${p.nick ? ` <span class="mu">„${esc(p.nick)}“</span>` : ''}<br><span class="mu">${head}</span>${ev.length ? '<br>' + lines.join('<br>') : ''}${p.wiki ? `<br><a href="${esc(p.wiki)}" target="_blank" rel="noopener">mehr auf Wikipedia</a>` : ''}</div>`;
+}
+const ctry = n => pl(n) ? `<span class="ctry">${esc(pl(n).country)}</span>` : '';
+const seed = n => D.seeds[n] ? `<span class="sd">${D.seeds[n] === 'Q' ? 'Q' : '(' + esc(D.seeds[n]) + ')'}</span>` : '';
+
+function matchRow(m) {
+  const st = state(m), w1 = m.winner === 1, w2 = m.winner === 2;
+  const c1 = m.winner ? (w1 ? 'w' : 'l') : '', c2 = m.winner ? (w2 ? 'w' : 'l') : '';
+  const sets = m.sets.length ? m.sets.map((s, i) => `<span>Satz ${i+1}: ${s[0]}:${s[1]}</span>`).join('') : 'Noch keine Satzergebnisse.';
+  const tag = st === 'live' ? '<span class="live">läuft</span>' : st === 'done' ? 'beendet' : '';
+  return `<div class="m${isDe(m) ? ' de' : ''}" role="button" tabindex="0" data-no="${m.no}" aria-expanded="${open.has(m.no)}">
+    <div class="info"><span>${esc(m.roundName)} · Spiel ${m.no}</span>${tag}</div>
+    <div class="row"><span class="p ${c1}">${name(m.p1)}${seed(m.p1)}${ctry(m.p1)}</span><span class="avg">${m.avg1 ? m.avg1.toFixed(2) : ''}</span><span class="sc ${w1 ? 'w' : ''}">${m.s1 ?? ''}</span></div>
+    <div class="row"><span class="p ${c2}">${name(m.p2)}${seed(m.p2)}${ctry(m.p2)}</span><span class="avg">${m.avg2 ? m.avg2.toFixed(2) : ''}</span><span class="sc ${w2 ? 'w' : ''}">${m.s2 ?? ''}</span></div>
+    <div class="sets">${sets}${m.avg1 ? '<br>Zahl rechts: 3-Dart-Average' : ''}${playerInfo(m.p1)}${playerInfo(m.p2)}</div>
+  </div>`;
+}
+
+function grouped(list, desc) {
+  const days = new Map();
+  for (const m of list) {
+    const d = start(m), k = localDay(d);
+    if (!days.has(k)) days.set(k, {label: dayLabel(d), sess: new Map()});
+    const s = days.get(k).sess, sk = hm(d);
+    if (!s.has(sk)) s.set(sk, []);
+    s.get(sk).push(m);
+  }
+  let keys = [...days.keys()].sort();
+  if (desc) keys.reverse();
+  return keys.map(k => {
+    const day = days.get(k);
+    let sk = [...day.sess.keys()].sort();
+    if (desc) sk.reverse();
+    return `<div class="day">${esc(day.label)}</div>` + sk.map(t => {
+      const ms = day.sess.get(t).sort((a, b) => a.no - b.no);
+      const part = +t.slice(0, 2) < 17 ? 'Nachmittag' : 'Abend';
+      return `<div class="sess">${part}, Beginn ${esc(t)} Uhr · ${esc(ms[0].roundName)}</div><div class="list">${ms.map(matchRow).join('')}</div>`;
+    }).join('');
+  }).join('');
+}
+
+function progress() {
+  const total = D.matches.length, done = D.matches.filter(m => m.winner).length;
+  $('#prog').hidden = false;
+  $('#progbar').style.width = (total ? done / total * 100 : 0) + '%';
+  $('#progtxt').innerHTML = `<b>${done}/${total}</b> Spiele gespielt`;
+}
+function hero() {
+  const ms = D.matches;
+  const live = ms.find(m => state(m) === 'live');
+  const next = ms.filter(m => state(m) === 'open').sort((a, b) => start(a) - start(b) || a.no - b.no)[0];
+  const last = ms.filter(m => m.winner).sort((a, b) => start(b) - start(a) || b.no - a.no)[0];
+  const champ = ms.find(m => m.round === 'F' && m.winner);
+  let m = live || next || last, lbl = live ? 'Läuft gerade' : next ? 'Nächstes Spiel' : 'Letztes Spiel';
+  if (champ) { m = champ; lbl = `Weltmeister: ${champ.winner === 1 ? champ.p1 : champ.p2}`; }
+  if (!m) return;
+  const d = start(m), cls = i => m.winner ? (m.winner === i ? 'w' : 'l') : '';
+  const when = localDay(d) === localDay(new Date()) ? 'heute' : d.toLocaleDateString('de-DE', {weekday:'short', day:'numeric', month:'numeric'});
+  $('#hero').innerHTML = `<div class="lbl">${esc(lbl)}</div>
+    <div class="vs"><span class="pn ${cls(1)}">${m.p1 ? esc(m.p1) : 'noch offen'}</span><span class="big ${cls(1)}">${m.s1 ?? ''}</span>
+    <span class="pn ${cls(2)}">${m.p2 ? esc(m.p2) : 'noch offen'}</span><span class="big ${cls(2)}">${m.s2 ?? ''}</span></div>
+    <div class="meta">${esc(m.roundName)} · ${esc(when)}, Session ab ${hm(d)} Uhr</div>`;
+}
+
+const RC = ['1','2','3','4','QF','SF','F'];
+const RN = ['1. Runde','2. Runde','3. Runde','Achtelfinale','Viertelfinale','Halbfinale','Finale'];
+let bq = 0;
+try { bq = +(localStorage.getItem('dartswm-bq') || 0) || 0; } catch (e) {}
+function buildTree() {
+  const by = {};
+  for (const m of D.matches) (by[m.round] = by[m.round] || []).push(m);
+  const find = (L, a, b) => (by[RC[L]] || []).find(m => {
+    const s = [norm(m.p1), norm(m.p2)];
+    if (a && b) return s.includes(norm(a)) && s.includes(norm(b));
+    return (a && s.includes(norm(a))) || (b && s.includes(norm(b)));
+  }) || null;
+  const win = n => n.m && n.m.winner ? (n.m.winner === 1 ? n.m.p1 : n.m.p2) : '';
+  const dr = D.draw || [], lv = [[]];
+  for (let i = 0; i < 64; i++) { const a = dr[2*i] || '', b = dr[2*i+1] || ''; lv[0].push({a, b, m: find(0, a, b)}); }
+  for (let L = 1; L < 7; L++) {
+    lv[L] = [];
+    for (let j = 0; j < lv[L-1].length / 2; j++) {
+      let a = win(lv[L-1][2*j]), b = win(lv[L-1][2*j+1]);
+      const m = find(L, a, b);
+      if (m && !a) a = norm(m.p1) === norm(b) ? m.p2 : m.p1;
+      if (m && !b) b = norm(m.p1) === norm(a) ? m.p2 : m.p1;
+      lv[L].push({a, b, m});
+    }
+  }
+  return lv;
+}
+function roundRange(L) {
+  const ds = D.matches.filter(m => m.round === RC[L]).map(start).sort((x, y) => x - y);
+  if (!ds.length) return '';
+  const f = d => d.toLocaleDateString('de-DE', {day: 'numeric', month: 'short'});
+  return f(ds[0]) === f(ds[ds.length-1]) ? f(ds[0]) : `${f(ds[0])} – ${f(ds[ds.length-1])}`;
+}
+function bnode(n, L) {
+  const m = n.m;
+  let sa = '', sb = '', ca = '', cb = '';
+  if (m) {
+    const flip = n.a ? norm(m.p1) !== norm(n.a) : false;
+    sa = (flip ? m.s2 : m.s1) ?? ''; sb = (flip ? m.s1 : m.s2) ?? '';
+    if (m.winner) { const w = norm(m.winner === 1 ? m.p1 : m.p2); ca = w === norm(n.a) ? 'w' : 'l'; cb = ca === 'w' ? 'l' : 'w'; }
+  }
+  const nm = (x, c) => x ? `<span class="n ${c}">${esc(x)}${seed(x)}</span>` : `<span class="n o">offen</span>`;
+  let t;
+  if (m) {
+    const d = start(m), st = state(m);
+    t = (st === 'live' ? '<span class="live">läuft</span> · ' : '') + esc(d.toLocaleDateString('de-DE', {weekday: 'short', day: 'numeric', month: 'numeric'})) + ' · ' + hm(d) + ' Uhr · Spiel ' + m.no;
+  } else t = 'Termin offen · ' + esc(roundRange(L));
+  const de = [n.a, n.b].some(x => pl(x)?.country === 'Deutschland');
+  return `<div class="nd${de ? ' de' : ''}"><div class="r">${nm(n.a, ca)}<span class="s ${ca}">${sa}</span></div><div class="r">${nm(n.b, cb)}<span class="s ${cb}">${sb}</span></div><div class="t">${t}</div></div>`;
+}
+function bracket() {
+  const lv = buildTree();
+  const chips = ['1. Viertel','2. Viertel','3. Viertel','4. Viertel','Finalrunde'].map((c, i) => `<button class="chip" data-q="${i}" aria-pressed="${bq === i}">${c}</button>`).join('');
+  let cols = [];
+  if (bq < 4) for (let L = 0; L <= 4; L++) { const k = 16 >> L; cols.push([L, lv[L].slice(bq * k, bq * k + k)]); }
+  else for (let L = 4; L <= 6; L++) cols.push([L, lv[L]]);
+  return `<div class="chips" style="margin-top:14px">${chips}</div><div class="sess">Nach rechts wischen für die nächsten Runden. Uhrzeit = Beginn der Session.</div>
+  <div class="bk">${cols.map(([L, ns]) => `<div class="col"><div class="colh">${RN[L]}<small>${esc(roundRange(L))}</small></div><div class="slots">${ns.map(n => `<div class="slot">${bnode(n, L)}</div>`).join('')}</div></div>`).join('')}</div>`;
+}
+
+function playerStatus(n) {
+  const k = norm(n);
+  const ms = D.matches.filter(m => norm(m.p1) === k || norm(m.p2) === k).sort((a, b) => a.no - b.no);
+  const lost = ms.find(m => m.winner && norm(m.winner === 1 ? m.p2 : m.p1) === k);
+  if (lost) return {cls: 'out', txt: 'ausgeschieden', sub: `raus in: ${lost.roundName} gegen ${norm(lost.p1) === k ? lost.p2 : lost.p1} (${norm(lost.p1) === k ? lost.s1 + ':' + lost.s2 : lost.s2 + ':' + lost.s1})`};
+  const fin = ms.find(m => m.round === 'F' && m.winner);
+  if (fin) return {cls: 'ch', txt: 'Weltmeister', sub: ''};
+  const next = ms.find(m => !m.winner);
+  const won = ms.filter(m => m.winner).length;
+  let sub = won ? `${won} ${won === 1 ? 'Sieg' : 'Siege'}` : '';
+  if (next) {
+    const d = start(next), opp = norm(next.p1) === k ? next.p2 : next.p1;
+    sub += (sub ? ' · ' : '') + `nächstes Spiel: ${next.roundName}${opp ? ' gegen ' + opp : ''}, ${d.toLocaleDateString('de-DE', {weekday: 'short', day: 'numeric', month: 'numeric'})} ${hm(d)} Uhr`;
+  } else sub += (sub ? ' · ' : '') + 'nächste Runde: Termin noch offen';
+  return {cls: 'in', txt: 'noch dabei', sub};
+}
+let onlyIn = false;
+function playersView(q) {
+  const names = (D.draw && D.draw.length ? D.draw : [...new Set(D.matches.flatMap(m => [m.p1, m.p2]).filter(Boolean))]);
+  let list = names.map(n => ({n, p: pl(n) || {}, s: playerStatus(n)}));
+  list.sort((a, b) => (a.p.rank || 9999) - (b.p.rank || 9999) || a.n.localeCompare(b.n, 'de'));
+  const inCount = list.filter(x => x.s.cls !== 'out').length;
+  if (onlyIn) list = list.filter(x => x.s.cls !== 'out');
+  if (q) list = list.filter(x => (x.n + ' ' + (x.p.country || '')).toLowerCase().includes(q));
+  const meta = RANKDATE ? new Date(RANKDATE + 'T12:00:00').toLocaleDateString('de-DE', {day: 'numeric', month: 'long', year: 'numeric'}) : '';
+  const head = `<div class="chips" style="margin-top:14px"><button class="chip" data-f="0" aria-pressed="${!onlyIn}">Alle 128</button><button class="chip" data-f="1" aria-pressed="${onlyIn}">Noch dabei (${inCount})</button></div>
+  <div class="sess">Sortiert nach PDC-Weltrangliste${meta ? ' (Stand ' + esc(meta) + ')' : ''}. Ohne Platz: Spieler außerhalb der Rangliste, meist internationale Qualifikanten. Antippen für Infos.</div>`;
+  const rows = list.map(x => `<div class="m${x.p.country === 'Deutschland' ? ' de' : ''}${x.s.cls === 'out' ? ' out' : ''}" role="button" tabindex="0" data-pn="${esc(x.n)}" aria-expanded="${openP.has(x.n)}">
+    <div class="pr"><span class="rk">${x.p.rank || '–'}</span><span class="nm">${esc(x.n)}${ctry(x.n)}</span><span class="st ${x.s.cls}">${x.s.txt}</span>
+    ${x.s.sub ? `<span class="sub">${esc(x.s.sub)}</span>` : ''}</div>
+    <div class="sets">${x.p.money ? `Preisgeld in der Rangliste: ${esc(x.p.money)}` : ''}${playerInfo(x.n)}</div></div>`).join('');
+  return head + `<div class="list">${rows || '<div class="empty">Kein Spieler gefunden.</div>'}</div>`;
+}
+const openP = new Set();
+
+function render() {
+  if (!D) return;
+  for (const t of document.querySelectorAll('.tab')) t.setAttribute('aria-selected', t.dataset.v === view);
+  const q = $('#q').value.trim().toLowerCase();
+  let ms = D.matches.filter(m => !q || [m.p1, m.p2, pl(m.p1)?.country, pl(m.p2)?.country].join(' ').toLowerCase().includes(q));
+  let html = '', empty = 'Keine Spiele.';
+  $('#q').hidden = view === 'baum';
+  if (view === 'baum') {
+    html = bracket();
+  } else if (view === 'spieler') {
+    html = playersView(q);
+  } else if (view === 'heute') {
+    const today = localDay(new Date());
+    let day = ms.filter(m => localDay(start(m)) === today);
+    if (!day.length && !q) {
+      const nxt = D.matches.filter(m => localDay(start(m)) > today).map(m => localDay(start(m))).sort()[0];
+      if (nxt) { day = D.matches.filter(m => localDay(start(m)) === nxt); html = `<div class="sess" style="margin-top:16px">Heute wird nicht gespielt. Der nächste Spieltag:</div>`; }
+      else empty = 'Das Turnier ist vorbei.';
+    }
+    html += grouped(day, false);
+  } else if (view === 'ergebnisse') {
+    html = grouped(ms.filter(m => state(m) !== 'open'), true); empty = 'Noch keine Ergebnisse.';
+  } else {
+    html = grouped(ms.filter(m => state(m) === 'open'), false); empty = 'Keine anstehenden Spiele.';
+  }
+  progress();
+  $('#out').innerHTML = html || `<div class="empty">${q ? 'Kein Spiel mit diesem Namen.' : empty}</div>`;
+  hero();
+}
+
+function setView(v) { view = VIEWS.includes(v) ? v : 'heute'; render(); }
+document.querySelector('nav').addEventListener('click', e => {
+  const b = e.target.closest('.tab'); if (!b) return;
+  if (location.hash !== '#' + b.dataset.v) location.hash = b.dataset.v; else setView(b.dataset.v);
+});
+addEventListener('hashchange', () => setView(location.hash.slice(1)));
+$('#q').addEventListener('input', render);
+const toggle = e => {
+  if (e.target.closest('a')) return;
+  const b = e.target.closest('.m'); if (!b) return;
+  if (b.dataset.pn != null) { const p = b.dataset.pn; openP.has(p) ? openP.delete(p) : openP.add(p); b.setAttribute('aria-expanded', openP.has(p)); return; }
+  const n = +b.dataset.no; open.has(n) ? open.delete(n) : open.add(n);
+  b.setAttribute('aria-expanded', open.has(n));
+};
+$('#out').addEventListener('click', e => {
+  const c = e.target.closest('.chip');
+  if (c && c.dataset.f != null) { onlyIn = c.dataset.f === '1'; render(); return; }
+  if (c) { bq = +c.dataset.q; try { localStorage.setItem('dartswm-bq', bq); } catch (x) {} render(); return; }
+  toggle(e);
+});
+$('#out').addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggle(e); } });
+
+// Daten: zuerst die gespeicherte data.json (schnell), dann jede Minute direkt bei Wikipedia nachfragen.
+const WIKI = 'https://en.wikipedia.org/w/api.php?format=json&origin=*&titles=2027_PDC_World_Darts_Championship';
+let liveRev = null, lastCheck = null, liveOk = null, changedAt = null;
+function footer() {
+  const u = changedAt || (D && D.updated ? new Date(D.updated) : null);
+  $('#foot').innerHTML = `${u ? (changedAt ? 'Letzte Bearbeitung des Wikipedia-Artikels: ' : 'Letzte Änderung der Daten: ') + esc(u.toLocaleString('de-DE', {weekday:'short', day:'numeric', month:'numeric', hour:'2-digit', minute:'2-digit'})) + ' Uhr. ' : ''}Uhrzeiten in deiner Ortszeit; angegeben ist der Beginn der Session, nicht des einzelnen Spiels. (1) bis (32) = Setzplatz, Q = internationaler Qualifikant. Alter, Erfolge und Weltranglistenplatz zeigen den heutigen Stand, nicht den von damals.<br>Quelle: <a href="https://en.wikipedia.org/wiki/2026_PDC_World_Darts_Championship">Wikipedia, „2026 PDC World Darts Championship“</a>, Lizenz CC BY-SA 4.0.`;
+}
+function liveStatus() {
+  const el = $('#lst'); if (!el) return;
+  if (liveOk === null) { el.textContent = 'Verbinde mit Wikipedia …'; el.className = 'lst'; return; }
+  if (!liveOk) { el.textContent = 'Live-Abfrage gerade nicht möglich · gespeicherte Daten'; el.className = 'lst off'; return; }
+  const sec = Math.max(0, Math.round((Date.now() - lastCheck) / 1000));
+  el.textContent = `Live von Wikipedia · geprüft vor ${sec < 60 ? sec + ' s' : Math.round(sec / 60) + ' min'}`;
+  el.className = 'lst on';
+}
+async function loadStored() {
+  try {
+    const r = await fetch('data.json?t=' + Date.now(), {cache: 'no-store'});
+    if (!r.ok) throw new Error(r.status);
+    const d = await r.json();
+    if (!liveRev) D = d;   // Live-Daten von Wikipedia sind neuer, nicht überschreiben
+  } catch (e) {}
+  if (!PI.size) try {
+    const rp = await fetch('players.json', {cache: 'no-store'});
+    if (rp.ok) { const pj = await rp.json(); RANKDATE = pj._meta?.rankingDate; delete pj._meta; PI = new Map(Object.entries(pj).map(([k, v]) => [norm(k), v])); }
+  } catch (x) {}
+  if (D) { footer(); render(); }
+  else $('#hero').innerHTML = '<div class="lbl">Die Daten werden geladen …</div>';
+}
+let checking = false;
+async function checkLive() {
+  if (checking || document.hidden || typeof WikiParse === 'undefined') return;
+  checking = true;
+  try {
+    const r = await fetch(WIKI + '&action=query&prop=info', {cache: 'no-store'});
+    const page = Object.values((await r.json()).query.pages)[0];
+    if (page.lastrevid !== liveRev) {   // nur bei einer Änderung den ganzen Artikel laden
+      const c = await fetch(WIKI + '&action=query&prop=revisions&rvprop=content|timestamp|ids&rvslots=main&formatversion=2', {cache: 'no-store'});
+      const rev = (await c.json()).query.pages[0].revisions[0];
+      const p = WikiParse.parse(rev.slots.main.content);
+      D = Object.assign(D || {}, {matches: p.matches, seeds: p.seeds, draw: p.draw.length === 128 ? p.draw : (D && D.draw) || p.draw});
+      changedAt = new Date(rev.timestamp);
+      liveRev = page.lastrevid;
+      footer(); render();
+    }
+    lastCheck = Date.now(); liveOk = true;
+  } catch (e) {
+    liveOk = false;
+  }
+  checking = false;
+  liveStatus();
+}
+setView(location.hash.slice(1));
+loadStored();
+setInterval(loadStored, 10 * 60 * 1000);
+}
+</script>
+</body>
+</html>

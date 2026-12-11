@@ -64,10 +64,13 @@ def score(cell):
 def parse(text):
     sched = text[text.index("==Schedule=="):text.index("==Draw==")]
     matches, date, time, rnd = [], None, None, None
+    y0 = re.search(r"dates\s*=\s*\d+ \w+ (\d{4})", text)  # Startjahr, falls im Spielplan kein Jahr steht
     for line in sched.split("\n"):
-        d = re.search(r"title=\w+day, (\d+) (\w+) (\d{4})", line)
-        if d: date = f"{d.group(3)}-{MONTHS[d.group(2)]:02d}-{int(d.group(1)):02d}"
-        t = re.search(r"(Afternoon|Evening|Morning) session \((\d+:\d+) GMT\)", line)
+        d = re.search(r"title=\w+day, (\d+) (\w+)(?: (\d{4}))?", line)
+        if d and d.group(2) in MONTHS:
+            y = d.group(3) or (str(int(y0.group(1)) + (0 if MONTHS[d.group(2)] >= 7 else 1)) if y0 else "")
+            date = f"{y}-{MONTHS[d.group(2)]:02d}-{int(d.group(1)):02d}"
+        t = re.search(r"(Afternoon|Evening|Morning) session \((\d+:\d+) (?:\[\[[^\]]*\|)?GMT", line)
         if t: time = t.group(2)
         if not re.match(r"^\|\s*('''\d+'''|\d+)\s*\|\|", line): continue
         c = split_cells(line)
