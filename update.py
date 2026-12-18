@@ -48,6 +48,21 @@ def clean(t):
     return re.sub(r"\s+", " ", t).strip()
 
 def player(cell):
+    # Neues Format: {{PDCFlag|Name|avg=96.96|b=1}}, b markiert den Sieger
+    f = re.search(r"\{\{\s*PDCFlag\s*\|((?:[^{}]|\{\{[^{}]*\}\})*)\}\}", cell, re.I)
+    if f:
+        parts = re.split(r"\|(?![^\[]*\]\])", f.group(1))
+        kv = {}
+        for x in parts[1:]:
+            if "=" in x:
+                k, v = x.split("=", 1)
+                kv[k.strip()] = v.strip()
+        try:
+            avg = float(kv.get("avg", ""))
+        except ValueError:
+            avg = None
+        won = bool(kv.get("b") and kv["b"] != "0") or "'''" in cell
+        return clean(parts[0].replace("'''", "")), avg, won
     won = "'''" in cell
     avg = None
     m = re.search(r"(\d{2,3}\.\d{1,2})\s*\)?\s*$", re.sub(r"\{\{[^{}]*\}\}|<[^>]+>", " ", cell).strip())

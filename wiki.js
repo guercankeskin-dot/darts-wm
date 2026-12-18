@@ -40,6 +40,15 @@
   }
 
   function player(cell) {
+    // Neues Format: {{PDCFlag|Name|avg=96.96|b=1}}, b markiert den Sieger
+    const f = cell.match(/\{\{\s*PDCFlag\s*\|((?:[^{}]|\{\{[^{}]*\}\})*)\}\}/i);
+    if (f) {
+      const parts = f[1].split(/\|(?![^\[]*\]\])/), kv = {};
+      parts.slice(1).forEach(x => { const i = x.indexOf('='); if (i > 0) kv[x.slice(0, i).trim()] = x.slice(i + 1).trim(); });
+      const a = parseFloat(kv.avg);
+      const won = !!(kv.b && kv.b !== '0') || cell.includes("'''");
+      return [clean(parts[0].replace(/'''/g, '')), isNaN(a) ? null : a, won];
+    }
     const won = cell.includes("'''");
     const bare = cell.replace(/\{\{[^{}]*\}\}|<[^>]+>/g, ' ').trim();
     const m = bare.match(/(\d{2,3}\.\d{1,2})\s*\)?\s*$/);
