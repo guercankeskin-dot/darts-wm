@@ -23,6 +23,9 @@ jobs:
       - name: Daten holen
         if: steps.date.outputs.skip != '1'
         run: python3 -I update.py new.json
+      - name: Daten prüfen (bricht ab, wenn Wikipedia das Format geändert hat)
+        if: steps.date.outputs.skip != '1'
+        run: python3 -I check_data.py data.json new.json
       - name: Speichern, wenn sich etwas geändert hat
         if: steps.date.outputs.skip != '1'
         run: |
