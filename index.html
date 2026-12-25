@@ -89,6 +89,7 @@ main{padding:14px max(4vw,12px) 40px}
 .st-r .v{font:700 20px "Barlow Condensed",sans-serif}
 .st-r .d{grid-column:2/4;font-size:13px;color:var(--mute)}
 .note{background:var(--card);border-radius:12px;padding:12px 14px;font-size:14px;color:var(--mute);margin-top:6px}
+.note .ext{display:inline-block;margin-top:8px;padding:8px 0;color:var(--red);font-weight:600;text-decoration:none}
 .more{appearance:none;border:0;background:none;color:var(--red);font:600 14px Barlow,sans-serif;padding:10px 2px;cursor:pointer}
 footer{font-size:13px;color:var(--mute);padding:0 max(4vw,12px) 40px}
 footer a{color:inherit}
@@ -445,7 +446,7 @@ function statsView() {
   h += `<div class="sh">Turnier-Average pro Spieler</div><div class="sess" style="margin-top:2px">Durchschnitt über alle beendeten Spiele des Spielers.</div><div class="st-l">` +
     shown.map((x, i) => row(i + 1, x.n, fmt(x.avg), `${x.c} ${x.c === 1 ? 'Spiel' : 'Spiele'}${x.c > 1 ? ' · bestes Spiel ' + fmt(x.best) : ''}`)).join('') + '</div>';
   if (players.length > 15) h += `<button class="more" data-allavg="1">${allAvg ? 'Nur die besten 15 zeigen' : `Alle ${players.length} Spieler zeigen`}</button>`;
-  h += `<div class="sh">180er</div><div class="note">Für die 180er gibt es leider keine frei nutzbare Quelle: Wikipedia führt keine 180er-Zahlen pro Spiel, und die Statistikseiten von PDC und Livescore-Anbietern dürfen nicht einfach kopiert werden. Deshalb fehlen sie hier.</div>`;
+  h += `<div class="sh">180er</div><div class="note">Für die 180er gibt es keine frei nutzbare Quelle, deshalb stehen sie nicht direkt in der App. Aktuelle Zahlen pro Spieler und fürs ganze Turnier findest du hier:<br><a class="ext" href="https://ochedata.com/tournaments/2026-27-world-championship/stats" target="_blank" rel="noopener">180er-Statistik bei Ochedata ansehen ↗</a></div>`;
   h += `<div class="sess">Nur beendete Spiele mit eingetragenem Average. Quelle: Wikipedia.</div>`;
   return h;
 }
