@@ -28,6 +28,15 @@ header{background:var(--board);color:#f1f0ee;padding:18px max(4vw,16px) 0}
 h1{margin:0;font-size:34px;line-height:1.05;letter-spacing:.2px}
 h1 b{color:var(--red)}
 .sub{color:#b9b8be;font-size:14px;margin-top:4px}
+.top{display:flex;gap:12px;align-items:flex-start;justify-content:space-between}
+.top>div:first-child{min-width:0}
+.deb{flex:0 0 auto;width:min(44%,210px);background:#1f1f23;border-radius:10px;border-top:3px solid #f1f0ee;padding:7px 9px 6px;font-size:12px;line-height:1.3}
+.deb h2{margin:0 0 3px;font:600 11px Barlow,sans-serif;letter-spacing:.06em;text-transform:uppercase;color:#b9b8be}
+.deb button{display:block;width:100%;text-align:left;background:none;border:0;border-top:1px solid #2e2e33;color:#f1f0ee;font:inherit;padding:4px 0;cursor:pointer}
+.deb button:first-of-type{border-top:0}
+.deb .w{color:#b9b8be;font-size:11px}.deb .w .live{color:#ff5a6e}
+.deb .n{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.deb .none{color:#b9b8be;padding:2px 0}
 .hero{margin:16px 0 0;background:#1f1f23;border-radius:14px 14px 0 0;padding:16px 16px 18px;border-top:4px solid var(--red)}
 .hero .lbl{font-size:13px;color:#b9b8be}
 .hero .vs{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 14px;margin-top:8px;align-items:center}
@@ -105,8 +114,13 @@ footer a{color:inherit}
 </head>
 <body>
 <header><div class="wrap">
-  <h1>Darts-WM <b>2027</b></h1>
-  <div class="sub">Alexandra Palace, London · <span style="white-space:nowrap">11. Dez. 2026 – 3. Jan. 2027</span></div>
+  <div class="top">
+    <div>
+      <h1>Darts-WM <b>2027</b></h1>
+      <div class="sub">Alexandra Palace, London · <span style="white-space:nowrap">11. Dez. 2026 – 3. Jan. 2027</span></div>
+    </div>
+    <aside class="deb" id="deb" aria-label="Nächste Spiele deutscher Spieler" hidden></aside>
+  </div>
   <div class="prog" id="prog" hidden><div class="bar"><i id="progbar"></i></div><span id="progtxt"></span></div>
   <div class="lst" id="lst">Verbinde mit Wikipedia …</div>
   <div class="hero" id="hero"><div class="lbl">Daten werden geladen …</div></div>
@@ -124,7 +138,7 @@ footer a{color:inherit}
   <div id="out"></div>
 </div></main>
 <footer><div class="wrap" id="foot">Uhrzeiten in deiner Ortszeit. Angegeben ist der Beginn der Session, nicht des einzelnen Spiels.</div></footer>
-<script src="wiki.js?v=20261218b"></script>
+<script src="wiki.js?v=20261225"></script>
 <script>
 {
 const $ = s => document.querySelector(s);
@@ -352,9 +366,40 @@ function render() {
     html = grouped(ms.filter(m => state(m) === 'open'), false); empty = 'Keine anstehenden Spiele.';
   }
   progress();
+  deBox();
   $('#out').innerHTML = html || `<div class="empty">${q ? 'Kein Spiel mit diesem Namen.' : empty}</div>`;
   hero();
 }
+
+// Kasten oben rechts: alle angesetzten Spiele deutscher Spieler
+function deBox() {
+  const box = $('#deb');
+  const isG = n => pl(n)?.country === 'Deutschland';
+  const short = n => { const w = String(n).split(' '); return w.length > 1 ? w.slice(1).join(' ') : n; };
+  const ms = D.matches.filter(m => !m.winner && (isG(m.p1) || isG(m.p2))).sort((a, b) => start(a) - start(b));
+  const loser = m => m.winner === 1 ? m.p2 : m.winner === 2 ? m.p1 : null;
+  const out = new Set(D.matches.map(loser).filter(Boolean).map(norm));
+  const stillIn = [...new Set(D.matches.flatMap(m => [m.p1, m.p2]).filter(n => n && isG(n)))].filter(n => !out.has(norm(n)));
+  let h = '<h2>Deutsche Spieler</h2>';
+  if (!ms.length) h += `<div class="none">${stillIn.length ? 'Nächstes Spiel noch nicht angesetzt' : 'Kein Deutscher mehr dabei'}</div>`;
+  for (const m of ms) {
+    const d = start(m), live = state(m) === 'live';
+    const when = live ? '<span class="live">● läuft</span>' : `${d.toLocaleDateString('de-DE', {weekday: 'short', day: 'numeric', month: 'numeric'})} · ${hm(d)}`;
+    const nm = n => n ? (isG(n) ? `<b>${esc(short(n))}</b>` : esc(short(n))) : 'offen';
+    h += `<button type="button" data-no="${m.no}"><span class="w">${when}</span><span class="n">${nm(m.p1)} – ${nm(m.p2)}</span></button>`;
+  }
+  box.innerHTML = h;
+  box.hidden = !PI.size;
+}
+$('#deb').addEventListener('click', e => {
+  const b = e.target.closest('button[data-no]'); if (!b) return;
+  const n = +b.dataset.no, m = D.matches.find(x => x.no === n);
+  open.add(n);
+  const v = state(m) === 'live' || localDay(start(m)) === localDay(new Date()) ? 'heute' : 'anstehend';
+  $('#q').value = '';
+  if (location.hash !== '#' + v) location.hash = v; else setView(v);
+  setTimeout(() => document.querySelector(`#out .m[data-no="${n}"]`)?.scrollIntoView({behavior: 'smooth', block: 'center'}), 50);
+});
 
 function setView(v) { view = VIEWS.includes(v) ? v : 'heute'; render(); }
 document.querySelector('nav').addEventListener('click', e => {
